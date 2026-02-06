@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+
+logs/*.json
+*.log
+
+volumes/
+.docker/
+
+es_data/
+
+.env

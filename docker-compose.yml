@@ -1,0 +1,99 @@
+services:
+  elasticsearch:
+    image: elasticsearch:9.2.4
+    container_name: elasticsearch
+    environment: 
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+      - xpack.security.http.ssl.enabled=false
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - siem_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  kibana:
+    image: kibana:9.2.4
+    container_name: kibana
+    environment: 
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - xpack.security.enabled=false
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - siem_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5601/api/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  logstash:
+    image: logstash:9.2.4
+    container_name: logstash
+    volumes:
+      - ./config/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ./logs:/var/log/siem:ro 
+    ports:
+      - "5044:5044"
+      - "9600:9600"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - siem_network
+    environment:
+      - "LS_JAVA_OPTS=-Xms256m -Xmx256m"
+
+  siem-detector:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: siem-detector
+    volumes:
+      - ./detections:/app/detections
+      - ./logs:/app/logs
+      - ./config:/app/config
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      kibana:
+        condition: service_healthy
+    networks:
+      - siem_network
+    environment:
+      - ELASTICSEARCH_HOST=http://elasticsearch:9200
+      - KIBANA_HOST=http://kibana:5601
+    restart: unless-stopped
+
+  attack-simulator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: attack-simulator
+    volumes:
+      - ./attack-simulator:/app/attack-simulator
+      - ./logs:/app/logs
+    networks:
+      - siem_network
+    command: python /app/attack-simulator/simulator.py
+    restart: unless-stopped
+
+volumes:
+ es_data:
+   driver: local
+
+networks:
+ siem_network:
+   driver: bridge

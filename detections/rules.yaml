@@ -1,0 +1,191 @@
+rules: 
+  - id: "T1110.001"
+    name: "Brute Force"  
+    mitre_technique: "T1110.001"
+    mitre_tactic: "Credential Access"
+    severity: "high"
+    description: "Detects multiple failed login attempts from the same source IP"
+    detection_logic:
+      event_type: "authentication"
+      conditions:
+      - field: "event_action"
+        operator: "equals"
+        value: "failed_login"
+      aggregation:
+        field: "source_ip"
+        time_window: 300
+        threshold: 5
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1078.001"
+    name: "Valid Accounts - Default Accounts"
+    mitre_technique: "T1078.001"
+    mitre_tactic: "Initial Access"
+    severity: "critical"
+    description: "Detects successful authentication with default or privileged accounts"
+    detection_logic:
+      event_type: "authentication"
+      conditions: 
+        - field: "event_action"
+          operator: "equals"
+          value: "successful_login"
+        - field: "username"
+          operator: "in"
+          value: ["admin", "administrator", "root", "sa", "guest"]
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1059.001"
+    name: "Command and Scripting Interpreter - PowerShell"
+    mitre_technique: "T1059.001"
+    mitre_tactic: "Execution"
+    severity: "medium"
+    description: "Detects suspicious PowerShell execution patterns"
+    detection_logic:
+      event_type: "process_creation"
+      conditions:
+        - field: "process_name"
+          operator: "contains"
+          value: "powershell"
+        - field: "command_line"
+          operator: "contains_any"
+          value: ["-encodedcommand", "-enc", "downloadstring", "invoke-expression", "iex"]
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1021.001"
+    name: "Remote Services - Remote Desktop Protocol"
+    mitre_technique: "T1021.001"
+    mitre_tactic: "Lateral Movement"
+    severity: "medium"
+    description: "Detects unusual RDP connection patterns"
+    detection_logic:
+      event_type: "network_connection"
+      conditions:
+        - field: "destination_port"
+          operator: "equals"
+          value: 3389
+        - field: "protocol"
+          operator: "equals"
+          value: "tcp"
+      aggregation:
+        field: "source_ip"
+        time_window: 600
+        threshold: 3
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1070.004"
+    name: "Indicator Removal - File Deletion"
+    mitre_technique: "T1070.004"
+    mitre_tactic: "Defense Evasion"
+    severity: "high"
+    description: "Detects mass file deletion events"
+    detection_logic:
+      event_type: "file_operation"
+      conditions:
+        - field: "operation"
+          operator: "equals"
+          value: "delete"
+      aggregation:
+        field: "user"
+        time_window: 60
+        threshold: 10
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1190"
+    name: "Exploit Public-Facing Application"
+    mitre_technique: "T1190"
+    mitre_tactic: "Initial Access"
+    severity: "critical"
+    description: "Detects SQL injection and other web exploitation attempts"
+    detection_logic:
+      event_type: "web_request"
+      conditions:
+        - field: "request_uri"
+          operator: "contains_any"
+          value: ["' OR '1'='1", "UNION SELECT", "../", "etc/passwd", "<script>", "cmd.exe"]
+    response:
+      alert: true
+      block_ip: true
+
+  - id: "T1087.001"
+    name: "Account Discovery - Local Account"
+    mitre_technique: "T1087.001"
+    mitre_tactic: "Discovery"
+    severity: "low"
+    description: "Detects enumeration of local accounts"
+    detection_logic:
+      event_type: "process_creation"
+      conditions:
+        - field: "command_line"
+          operator: "contains_any"
+          value: ["net user", "net localgroup", "whoami", "query user"]
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1003.001"
+    name: "OS Credential Dumping - LSASS Memory"
+    mitre_technique: "T1003.001"
+    mitre_tactic: "Credential Access"
+    severity: "critical"
+    description: "Detects attempts to access LSASS process memory"
+    detection_logic:
+      event_type: "process_access"
+      conditions:
+        - field: "target_process"
+          operator: "equals"
+          value: "lsass.exe"
+        - field: "access_type"
+          operator: "contains"
+          value: "read_memory"
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1071.001"
+    name: "Application Layer Protocol - Web Protocols"
+    mitre_technique: "T1071.001"
+    mitre_tactic: "Command and Control"
+    severity: "medium"
+    description: "Detects C2 communication over HTTP/HTTPS to suspicious domains"
+    detection_logic:
+      event_type: "network_connection"
+      conditions:
+        - field: "destination_port"
+          operator: "in"
+          value: [80, 443, 8080]
+        - field: "bytes_sent"
+          operator: "greater_than"
+          value: 1000000
+      aggregation:
+        field: "source_ip"
+        time_window: 300
+        threshold: 5
+    response:
+      alert: true
+      block_ip: false
+
+  - id: "T1547.001"
+    name: "Boot or Logon Autostart Execution - Registry Run Keys"
+    mitre_technique: "T1547.001"
+    mitre_tactic: "Persistence"
+    severity: "high"
+    description: "Detects modifications to autostart registry keys"
+    detection_logic:
+      event_type: "registry_modification"
+      conditions:
+        - field: "registry_path"
+          operator: "contains_any"
+          value: ["\\Run", "\\RunOnce", "\\CurrentVersion\\Windows\\Load"]
+    response:
+      alert: true
+      block_ip: false
